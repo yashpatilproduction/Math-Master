@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MathMaster — Zen Flashcards</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 3D Card Flip Perspective & Transitions */
+        .perspective-1000 {
+            perspective: 1200px;
+        }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+            transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+        .no-select {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        /* Tactile Drag & Slide Transitions */
+        .card-dragging {
+            transition: none !important;
+            cursor: grabbing !important;
+        }
+        .card-spring {
+            transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+        }
+        .card-fly-left {
+            transition: transform 0.28s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.24s ease;
+            transform: translate3d(-135%, 18px, 0) rotate(-16deg) !important;
+            opacity: 0 !important;
+        }
+        .card-fly-right {
+            transition: transform 0.28s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.24s ease;
+            transform: translate3d(135%, 18px, 0) rotate(16deg) !important;
+            opacity: 0 !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-300 flex flex-col justify-between selection:bg-indigo-500 selection:text-white overflow-x-hidden">
+
+    <!-- Minimal Discreet Top Bar -->
+    <header class="relative z-20 w-full max-w-3xl mx-auto px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2">
+        <!-- Compact Deck Selector Pills -->
+        <div class="flex items-center bg-white/80 dark:bg-slate-900/80 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 backdrop-blur-md shadow-sm gap-1">
+            <button onclick="setCategory('tables')" id="tab-tables" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all">
+                Tables
+            </button>
+            <button onclick="setCategory('squares')" id="tab-squares" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all">
+                Squares
+            </button>
+            <button onclick="setCategory('cubes')" id="tab-cubes" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all">
+                Cubes
+            </button>
+        </div>
+
+        <!-- Compact Sub-Filter & Utility Controls -->
+        <div class="flex items-center gap-1.5">
+            <!-- Table Number Dropdown (1-30 or All) -->
+            <div id="filter-tables-group" class="flex items-center gap-1.5">
+                <select id="table-select-dropdown" onchange="selectTable(this.value === 'all' ? 'all' : Number(this.value))" aria-label="Select Multiplication Table"
+                    class="px-3 py-1.5 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/80 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer">
+                    <option value="all">All (1–30)</option>
+                </select>
+            </div>
+
+            <!-- Squares / Cubes Compact Range Dropdown -->
+            <div id="filter-range-group" class="hidden">
+                <select id="range-select-dropdown" onchange="setNumberRange(this.value)" aria-label="Select Range"
+                    class="px-3 py-1.5 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/80 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer">
+                    <option value="1-10">1–10</option>
+                    <option value="11-20">11–20</option>
+                    <option value="21-30">21–30</option>
+                    <option value="1-30" selected>1–30</option>
+                    <option value="1-50" id="opt-range-50">1–50</option>
+                </select>
+            </div>
+
+            <!-- Shuffle Toggle -->
+            <button onclick="toggleShuffle()" id="btn-shuffle" class="p-2 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all" title="Shuffle">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/></svg>
+            </button>
+
+            <!-- Theme Toggle -->
+            <button onclick="toggleTheme()" class="p-2 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all" title="Theme">
+                <svg class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                <svg class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Center Zen Stage: Giant Swipeable Stacked Flashcard -->
+    <main class="relative z-10 flex-1 w-full max-w-3xl mx-auto px-4 py-2 flex flex-col items-center justify-center overflow-hidden">
+        <div class="relative w-full h-[66vh] sm:h-[70vh] max-h-[640px] flex items-center justify-center">
+            <!-- Subtle Background Card Stack Depth -->
+            <div aria-hidden="true" class="absolute inset-0 scale-[0.93] translate-y-4 rounded-[2.25rem] bg-white/45 dark:bg-slate-900/45 border border-slate-200/70 dark:border-slate-800/70 shadow-lg pointer-events-none"></div>
+            <div aria-hidden="true" class="absolute inset-0 scale-[0.965] translate-y-2 rounded-[2.25rem] bg-white/75 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-800/80 shadow-xl pointer-events-none"></div>
+
+            <!-- Interactive Hand-Sliding Card Wrapper -->
+            <div id="flashcard-wrapper" class="relative w-full h-full perspective-1000 cursor-grab no-select touch-none card-spring">
+                <div id="flashcard-inner" class="relative w-full h-full transform-style-3d">
+
+                    <!-- CARD FRONT: Strictly Expression Only -->
+                    <div id="card-front" class="absolute inset-0 backface-hidden rounded-[2.25rem] bg-white dark:bg-slate-900 border-2 border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-900/10 dark:shadow-black/50 flex items-center justify-center p-6">
+                        <div id="card-question-text" class="font-mono font-extrabold tracking-tight text-slate-900 dark:text-white text-center leading-none pointer-events-none" style="font-size: clamp(4.25rem, 13vw, 8rem);">
+                            12 × 1
+                        </div>
+                    </div>
+
+                    <!-- CARD BACK: Strictly Answer Number Only -->
+                    <div id="card-back" class="absolute inset-0 backface-hidden rotate-y-180 rounded-[2.25rem] bg-gradient-to-br from-indigo-600 via-indigo-700 to-purple-800 text-white border-2 border-white/15 shadow-2xl shadow-indigo-950/50 flex items-center justify-center p-6">
+                        <div id="card-answer-text" class="font-mono font-extrabold tracking-tight text-white text-center leading-none drop-shadow-sm pointer-events-none" style="font-size: clamp(4.5rem, 14vw, 8.5rem);">
+                            12
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Minimal Bottom Progress Counter (No Buttons) -->
+    <footer class="relative z-20 w-full max-w-md mx-auto px-4 pb-6 pt-2 flex flex-col items-center justify-center">
+        <span id="card-counter-label" class="font-mono text-sm font-bold text-slate-500 dark:text-slate-400 tracking-wider">
+            1 / 10
+        </span>
+    </footer>
+
+    <script>
+        // =========================================================================
+        // 1. STATE & CONSTANTS
+        // =========================================================================
+        const STORAGE_KEY = 'mathmaster_zen_theme';
+
+        const appState = {
+            category: 'tables',       // 'tables' | 'squares' | 'cubes'
+            selectedTable: 12,        // 'all' or 1..30
+            numberRange: '1-30',      // '1-10' | '11-20' | '21-30' | '1-30' | '1-50'
+            isShuffled: false,
+            deck: [],
+            currentIndex: 0,
+            isFlipped: false,
+            theme: localStorage.getItem(STORAGE_KEY) || 'dark'
+        };
+
+        // =========================================================================
+        // 2. DECK GENERATION & FILTER CONTROLS
+        // =========================================================================
+        function populateTableDropdown() {
+            const select = document.getElementById('table-select-dropdown');
+            if (!select) return;
+            select.innerHTML = '<option value="all">All (1–30)</option>';
+            for (let i = 1; i <= 30; i++) {
+                const opt = document.createElement('option');
+                opt.value = String(i);
+                opt.textContent = `Table of ${i}`;
+                if (i === appState.selectedTable) opt.selected = true;
+                select.appendChild(opt);
+            }
+        }
+
+        function buildDeck() {
+            const cards = [];
+
+            if (appState.category === 'tables') {
+                const tables = appState.selectedTable === 'all'
+                    ? Array.from({ length: 30 }, (_, idx) => idx + 1)
+                    : [Number(appState.selectedTable)];
+
+                for (const t of tables) {
+                    for (let m = 1; m <= 10; m++) {
+                        cards.push({
+                            question: `${t} × ${m}`,
+                            answer: String(t * m)
+                        });
+                    }
+                }
+            } else {
+                const [start, end] = appState.numberRange.split('-').map(Number);
+                for (let n = start; n <= end; n++) {
+                    if (appState.category === 'squares') {
+                        cards.push({
+                            question: `${n}²`,
+                            answer: String(n * n)
+                        });
+                    } else {
+                        cards.push({
+                            question: `${n}³`,
+                            answer: String(n * n * n)
+                        });
+                    }
+                }
+            }
+
+            if (appState.isShuffled) {
+                for (let i = cards.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [cards[i], cards[j]] = [cards[j], cards[i]];
+                }
+            }
+
+            appState.deck = cards;
+            appState.currentIndex = 0;
+            appState.isFlipped = false;
+
+            const inner = document.getElementById('flashcard-inner');
+            if (inner) {
+                inner.style.transition = 'none';
+                inner.classList.remove('rotate-y-180');
+                requestAnimationFrame(() => {
+                    void inner.offsetWidth;
+                    inner.style.transition = '';
+                });
+            }
+
+            renderCard();
+        }
+
+        function setCategory(cat) {
+            appState.category = cat;
+
+            // Update active tab styles
+            ['tables', 'squares', 'cubes'].forEach((id) => {
+                const btn = document.getElementById(`tab-${id}`);
+                if (!btn) return;
+                if (id === cat) {
+                    btn.className = 'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow-sm';
+                } else {
+                    btn.className = 'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+                }
+            });
+
+            // Toggle sub-filter dropdowns
+            const tablesGroup = document.getElementById('filter-tables-group');
+            const rangeGroup = document.getElementById('filter-range-group');
+            const opt50 = document.getElementById('opt-range-50');
+            const rangeDropdown = document.getElementById('range-select-dropdown');
+
+            if (cat === 'tables') {
+                tablesGroup.classList.remove('hidden');
+                rangeGroup.classList.add('hidden');
+            } else {
+                tablesGroup.classList.add('hidden');
+                rangeGroup.classList.remove('hidden');
+                if (cat === 'cubes') {
+                    opt50.classList.add('hidden');
+                    if (appState.numberRange === '1-50') {
+                        appState.numberRange = '1-30';
+                        rangeDropdown.value = '1-30';
+                    }
+                } else {
+                    opt50.classList.remove('hidden');
+                }
+            }
+
+            buildDeck();
+        }
+
+        function selectTable(val) {
+            appState.selectedTable = val;
+            buildDeck();
+        }
+
+        function setNumberRange(rangeStr) {
+            appState.numberRange = rangeStr;
+            buildDeck();
+        }
+
+        function toggleShuffle() {
+            appState.isShuffled = !appState.isShuffled;
+            const btn = document.getElementById('btn-shuffle');
+            if (btn) {
+                btn.classList.toggle('text-indigo-600', appState.isShuffled);
+                btn.classList.toggle('dark:text-indigo-400', appState.isShuffled);
+                btn.classList.toggle('border-indigo-500/50', appState.isShuffled);
+            }
+            buildDeck();
+        }
+
+        // =========================================================================
+        // 3. CARD FLIP, SLIDE NAVIGATION & RENDERING
+        // =========================================================================
+        let isAnimatingSlide = false;
+
+        function flipCard() {
+            if (appState.deck.length === 0 || isAnimatingSlide) return;
+            appState.isFlipped = !appState.isFlipped;
+            const inner = document.getElementById('flashcard-inner');
+            inner.classList.toggle('rotate-y-180', appState.isFlipped);
+        }
+
+        function slideToCard(direction) {
+            // direction: 'next' (slides left) | 'prev' (slides right)
+            if (appState.deck.length === 0 || isAnimatingSlide) return;
+            isAnimatingSlide = true;
+
+            const wrapper = document.getElementById('flashcard-wrapper');
+            const inner = document.getElementById('flashcard-inner');
+            const flyClass = direction === 'next' ? 'card-fly-left' : 'card-fly-right';
+
+            wrapper.classList.remove('card-dragging', 'card-spring');
+            wrapper.classList.add(flyClass);
+
+            setTimeout(() => {
+                // Reset flip state instantly while off-screen
+                appState.isFlipped = false;
+                inner.style.transition = 'none';
+                inner.classList.remove('rotate-y-180');
+
+                // Update card index & content
+                if (direction === 'next') {
+                    appState.currentIndex = (appState.currentIndex + 1) % appState.deck.length;
+                } else {
+                    appState.currentIndex = (appState.currentIndex - 1 + appState.deck.length) % appState.deck.length;
+                }
+                renderCard();
+
+                // Position new card slightly scaled down in center stack, then pop forward
+                wrapper.classList.remove(flyClass);
+                wrapper.style.transform = 'scale(0.95) translate3d(0, 10px, 0)';
+                wrapper.style.opacity = '0.65';
+
+                requestAnimationFrame(() => {
+                    void wrapper.offsetWidth; // force reflow
+                    inner.style.transition = '';
+                    wrapper.classList.add('card-spring');
+                    wrapper.style.transform = 'translate3d(0, 0, 0) rotate(0deg) scale(1)';
+                    wrapper.style.opacity = '1';
+
+                    setTimeout(() => {
+                        isAnimatingSlide = false;
+                    }, 300);
+                });
+            }, 250);
+        }
+
+        function nextCard() {
+            slideToCard('next');
+        }
+
+        function prevCard() {
+            slideToCard('prev');
+        }
+
+        function renderCard() {
+            const total = appState.deck.length;
+            if (total === 0) return;
+
+            const card = appState.deck[appState.currentIndex];
+            document.getElementById('card-question-text').textContent = card.question;
+            document.getElementById('card-answer-text').textContent = card.answer;
+            document.getElementById('card-counter-label').textContent = `${appState.currentIndex + 1} / ${total}`;
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            appState.theme = isDark ? 'dark' : 'light';
+            localStorage.setItem(STORAGE_KEY, appState.theme);
+        }
+
+        // =========================================================================
+        // 4. KEYBOARD & INTERACTIVE HAND-SLIDING GESTURES (TOUCH + MOUSE)
+        // =========================================================================
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'SELECT') return;
+            if (e.code === 'Space' || e.code === 'Enter') {
+                e.preventDefault();
+                flipCard();
+            } else if (e.code === 'ArrowRight') {
+                e.preventDefault();
+                nextCard();
+            } else if (e.code === 'ArrowLeft') {
+                e.preventDefault();
+                prevCard();
+            }
+        });
+
+        const fcWrapper = document.getElementById('flashcard-wrapper');
+        let isDragging = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let currentDragX = 0;
+        let hasMoved = false;
+
+        function onDragStart(clientX, clientY) {
+            if (isAnimatingSlide || appState.deck.length === 0) return;
+            isDragging = true;
+            hasMoved = false;
+            dragStartX = clientX;
+            dragStartY = clientY;
+            currentDragX = 0;
+            fcWrapper.classList.remove('card-spring');
+            fcWrapper.classList.add('card-dragging');
+        }
+
+        function onDragMove(clientX, clientY) {
+            if (!isDragging) return;
+            const deltaX = clientX - dragStartX;
+            const deltaY = clientY - dragStartY;
+
+            if (Math.abs(deltaX) > 6 || Math.abs(deltaY) > 6) {
+                hasMoved = true;
+            }
+
+            currentDragX = deltaX;
+            const rotateDeg = deltaX * 0.045;
+            const subtleY = Math.abs(deltaX) * 0.035;
+            const fadeOpacity = Math.max(0.55, 1 - Math.abs(deltaX) / 650);
+
+            fcWrapper.style.transform = `translate3d(${deltaX}px, ${subtleY}px, 0) rotate(${rotateDeg}deg)`;
+            fcWrapper.style.opacity = fadeOpacity;
+        }
+
+        function onDragEnd() {
+            if (!isDragging) return;
+            isDragging = false;
+            fcWrapper.classList.remove('card-dragging');
+
+            const swipeThreshold = Math.min(110, window.innerWidth * 0.22);
+
+            if (!hasMoved) {
+                // Tap / click without sliding -> Flip card
+                fcWrapper.classList.add('card-spring');
+                fcWrapper.style.transform = 'translate3d(0, 0, 0) rotate(0deg)';
+                fcWrapper.style.opacity = '1';
+                flipCard();
+            } else if (currentDragX < -swipeThreshold) {
+                // Slid left -> Next card
+                slideToCard('next');
+            } else if (currentDragX > swipeThreshold) {
+                // Slid right -> Previous card
+                slideToCard('prev');
+            } else {
+                // Did not pass threshold -> Spring smoothly back to center
+                fcWrapper.classList.add('card-spring');
+                fcWrapper.style.transform = 'translate3d(0, 0, 0) rotate(0deg)';
+                fcWrapper.style.opacity = '1';
+            }
+        }
+
+        // Touch Events (Mobile / Tablet)
+        fcWrapper.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+                onDragStart(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+
+        fcWrapper.addEventListener('touchmove', (e) => {
+            if (isDragging && e.touches.length === 1) {
+                onDragMove(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+
+        fcWrapper.addEventListener('touchend', () => onDragEnd(), { passive: true });
+        fcWrapper.addEventListener('touchcancel', () => onDragEnd(), { passive: true });
+
+        // Mouse Drag Events (Desktop / Laptop)
+        fcWrapper.addEventListener('mousedown', (e) => {
+            if (e.button === 0) {
+                onDragStart(e.clientX, e.clientY);
+            }
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                onDragMove(e.clientX, e.clientY);
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (isDragging) {
+                onDragEnd();
+            }
+        });
+
+        // =========================================================================
+        // 5. INITIALIZATION
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            if (appState.theme === 'light') {
+                document.documentElement.classList.remove('dark');
+            } else {
+                document.documentElement.classList.add('dark');
+            }
+            populateTableDropdown();
+            setCategory('tables');
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+        });
+    </script>
+</body>
+</html>
